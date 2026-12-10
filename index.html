@@ -2,15 +2,25 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://images.unsplash.com; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="VikrantCart — considered essentials for your everyday." />
-    <title>VikrantCart — Everyday, elevated.</title>
+    <meta name="description" content="Explore VikrantCart’s curated home goods, everyday wear, and wellness essentials, from ceramic vases to linen shirts." />
+    <title>VikrantCart | Home, Everyday Wear &amp; Wellness</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="VikrantCart" />
+    <meta property="og:title" content="VikrantCart | Home, Everyday Wear &amp; Wellness" />
+    <meta property="og:description" content="Explore curated home goods, everyday wear, and wellness essentials." />
+    <meta property="og:image" content="https://images.unsplash.com/photo-1612196808214-b8e1d6145a8c?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
+    <meta property="og:image:alt" content="Ceramic vase from the VikrantCart collection" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
       <a class="brand" href="./"><span>✦</span> VikrantCart</a>
       <nav class="main-nav" aria-label="Main navigation">
@@ -18,16 +28,16 @@
         <a href="#newsletter">Newsletter</a>
       </nav>
       <div class="header-actions">
-        <button type="button" class="search-toggle">Search</button>
-        <button type="button" class="cart-toggle">Bag (<span id="cart-count">0</span>)</button>
+        <button type="button" class="search-toggle" aria-controls="product-search" aria-expanded="false">Search</button>
+        <button type="button" class="cart-toggle" aria-haspopup="dialog" aria-controls="cart-drawer">Bag (<span id="cart-count">0</span>)</button>
       </div>
     </header>
-    <div class="search-bar" role="search">
+    <div class="search-bar" id="product-search" role="search">
       <label for="search-input" class="sr-only">Search products</label>
       <input id="search-input" type="search" placeholder="Search products" aria-controls="product-grid" />
       <button id="close-search" type="button">Close</button>
     </div>
-    <main>
+    <main id="main" tabindex="-1">
       <section class="hero">
         <div class="hero-copy">
           <h1>Everyday, <em>elevated.</em></h1>
@@ -35,45 +45,46 @@
           <a class="button button-dark" href="#shop">Shop the collection <span aria-hidden="true">→</span></a>
         </div>
         <div class="hero-image">
-          <img src="https://images.unsplash.com/photo-1612196808214-b8e1d6145a8c?auto=format&amp;fit=crop&amp;w=1000&amp;q=80" alt="Ceramic vase" />
+          <img src="https://images.unsplash.com/photo-1612196808214-b8e1d6145a8c?auto=format&amp;fit=crop&amp;w=1000&amp;q=80" alt="Ceramic vase" fetchpriority="high" />
         </div>
       </section>
       <section class="products-section" id="shop" aria-labelledby="shop-heading">
         <div class="section-heading"><h2 id="shop-heading">Shop the collection</h2></div>
         <div class="filter-row">
           <div class="filters" aria-label="Product categories">
-            <button class="filter active" data-category="all" type="button">All</button>
-            <button class="filter" data-category="home" type="button">Home</button>
-            <button class="filter" data-category="wear" type="button">Wear</button>
-            <button class="filter" data-category="wellness" type="button">Wellness</button>
+            <button class="filter active" aria-pressed="true" data-category="all" type="button">All</button>
+            <button class="filter" aria-pressed="false" data-category="home" type="button">Home</button>
+            <button class="filter" aria-pressed="false" data-category="wear" type="button">Wear</button>
+            <button class="filter" aria-pressed="false" data-category="wellness" type="button">Wellness</button>
           </div>
           <span class="result-count" id="result-count" aria-live="polite"></span>
         </div>
         <div class="product-grid" id="product-grid"></div>
       </section>
       <section class="newsletter" id="newsletter">
-        <h2>Join the newsletter</h2>
-        <form id="newsletter-form">
+        <div><h2>Join the newsletter</h2><p class="demo-note" id="newsletter-note">Demo signup. Email addresses are never sent or saved.</p></div>
+        <form id="newsletter-form" aria-describedby="newsletter-note">
           <label for="newsletter-email" class="sr-only">Email address</label>
           <input id="newsletter-email" type="email" autocomplete="email" placeholder="Email address" required />
-          <button class="button button-dark" type="submit">Subscribe</button>
+          <button class="button button-dark" type="submit">Try signup</button>
+          <p id="newsletter-status" class="sr-only" role="status"></p>
         </form>
       </section>
     </main>
     <footer><a class="brand" href="./"><span>✦</span> VikrantCart</a></footer>
-    <div class="overlay" id="overlay"></div>
-    <aside class="cart-drawer" id="cart-drawer" aria-hidden="true" aria-labelledby="bag-heading">
+    <dialog class="cart-drawer" id="cart-drawer" aria-labelledby="bag-heading">
       <div class="drawer-header">
         <h2 id="bag-heading">Your bag <span id="bag-number">(0)</span></h2>
-        <button class="close-drawer" type="button" aria-label="Close bag">×</button>
+        <button class="close-drawer" type="button" autofocus aria-label="Close bag">×</button>
       </div>
       <div class="cart-items" id="cart-items"></div>
       <div class="cart-footer">
         <div><strong>Subtotal</strong><strong id="cart-total">$0.00</strong></div>
-        <button class="button button-dark checkout" type="button">Checkout</button>
+        <button class="button button-dark checkout" type="button" disabled>Preview checkout</button>
+        <p class="demo-note" id="checkout-status" role="status"></p>
       </div>
-    </aside>
-    <div class="toast" id="toast" role="status"><span aria-hidden="true">✓</span> Added to your bag</div>
+    </dialog>
+    <div class="toast" id="toast" role="status"></div>
     <script type="module" src="./script.js"></script>
   </body>
 </html>

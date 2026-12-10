@@ -8,14 +8,160 @@ const products = [
   {id:7,name:"Calm room mist",category:"wellness",price:32,image:"https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=700&q=80"},
   {id:8,name:"Soft rib socks — set",category:"wear",price:18,image:"https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?auto=format&fit=crop&w=700&q=80"}
 ];
-let cart = [];
-const grid = document.querySelector("#product-grid"), count = document.querySelector("#result-count");
-function renderProducts(list=products){ count.textContent=`${list.length} pieces`; grid.innerHTML=list.map(p=>`<article class="product-card"><div class="product-image">${p.tag?`<span class="tag">${p.tag}</span>`:""}<img src="${p.image}" alt="${p.name}" loading="lazy"><button class="quick-add" aria-label="Add ${p.name}" data-add="${p.id}">+</button></div><div class="product-info"><h3>${p.name}</h3><p>$${p.price.toFixed(2)}</p></div></article>`).join("");}
-function updateCart(){document.querySelector("#cart-count").textContent=cart.reduce((a,p)=>a+p.qty,0);document.querySelector("#bag-number").textContent=`(${cart.reduce((a,p)=>a+p.qty,0)})`;let total=cart.reduce((a,p)=>a+p.price*p.qty,0);document.querySelector("#cart-total").textContent=`$${total.toFixed(2)}`;document.querySelector("#cart-items").innerHTML=cart.length?cart.map(p=>`<div class="cart-item"><img src="${p.image}" alt=""><div><h3>${p.name}</h3><p>$${p.price.toFixed(2)} × ${p.qty}</p><button class="remove-item" data-remove="${p.id}">Remove</button></div></div>`).join(""):`<div class="empty-cart"><span>✦</span><p>Your bag is waiting<br>for something good.</p><a href="#shop" class="text-link close-cart">Start shopping <span>→</span></a></div>`;}
-function addToCart(id){let p=products.find(x=>x.id===id), existing=cart.find(x=>x.id===id);existing?existing.qty++:cart.push({...p,qty:1});updateCart();document.querySelector("#toast").classList.add("show");setTimeout(()=>document.querySelector("#toast").classList.remove("show"),1800);}
-function toggleCart(open){document.querySelector("#cart-drawer").classList.toggle("open",open);document.querySelector("#overlay").classList.toggle("open",open);document.querySelector("#cart-drawer").setAttribute("aria-hidden",!open);}
-renderProducts();updateCart();
-document.addEventListener("click",e=>{let add=e.target.closest("[data-add]"),remove=e.target.closest("[data-remove]");if(add)addToCart(+add.dataset.add);if(remove){cart=cart.filter(p=>p.id!==+remove.dataset.remove);updateCart();}if(e.target.closest(".cart-toggle"))toggleCart(true);if(e.target.closest(".close-drawer,.overlay,.close-cart"))toggleCart(false);if(e.target.closest(".checkout")&&cart.length)alert("Thanks! Checkout is ready for your order.");});
-document.querySelectorAll(".filter").forEach(btn=>btn.addEventListener("click",()=>{document.querySelector(".filter.active").classList.remove("active");btn.classList.add("active");renderProducts(btn.dataset.category==="all"?products:products.filter(p=>p.category===btn.dataset.category));}));
-document.querySelector(".search-toggle").addEventListener("click",()=>{document.querySelector(".search-bar").classList.add("open");document.querySelector("#search-input").focus();});document.querySelector("#close-search").addEventListener("click",()=>document.querySelector(".search-bar").classList.remove("open"));document.querySelector("#search-input").addEventListener("input",e=>{let q=e.target.value.toLowerCase();renderProducts(products.filter(p=>p.name.toLowerCase().includes(q)));});
-document.querySelector("#newsletter-form").addEventListener("submit",e=>{e.preventDefault();e.target.innerHTML="<p>You're on the list — welcome in ✦</p>";});
+
+const onPage = (selector) => document.querySelector(selector);
+const grid = onPage("#product-grid");
+const cart = new Map();
+const drawer = onPage("#cart-drawer");
+const checkout = onPage(".checkout");
+const checkoutStatus = onPage("#checkout-status");
+const search = onPage("#search-input");
+const searchToggle = onPage(".search-toggle");
+const filters = document.querySelectorAll(".filter");
+const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+let activeCategory = "all";
+let toastTimer;
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function productImage(product, alt) {
+  const image = document.createElement("img");
+  image.src = product.image;
+  image.alt = alt;
+  image.loading = "lazy";
+  image.decoding = "async";
+  return image;
+}
+
+function renderProducts() {
+  const query = search.value.trim().toLowerCase();
+  const matches = products.filter((product) =>
+    (activeCategory === "all" || product.category === activeCategory) &&
+    product.name.toLowerCase().includes(query)
+  );
+  onPage("#result-count").textContent = `${matches.length} ${matches.length === 1 ? "piece" : "pieces"}`;
+  grid.replaceChildren(...matches.map((product) => {
+    const card = element("article", "product-card");
+    const media = element("div", "product-image");
+    const add = element("button", "quick-add", "+");
+    add.type = "button";
+    add.dataset.add = product.id;
+    add.setAttribute("aria-label", `Add ${product.name} to bag`);
+    media.append(productImage(product, product.name));
+    if (product.tag) media.append(element("span", "tag", product.tag));
+    media.append(add);
+    const info = element("div", "product-info");
+    info.append(element("h3", "", product.name), element("p", "", money.format(product.price)));
+    card.append(media, info);
+    return card;
+  }));
+  if (!matches.length) {
+    grid.append(element("p", "no-results", "No products match your search."));
+  }
+}
+
+function renderCart() {
+  const cartItems = onPage("#cart-items");
+  const items = products.filter((product) => cart.has(product.id));
+  let quantity = 0;
+  let total = 0;
+  cartItems.replaceChildren(...items.map((product) => {
+    const count = cart.get(product.id);
+    quantity += count;
+    total += product.price * count;
+    const row = element("div", "cart-item");
+    const info = document.createElement("div");
+    const remove = element("button", "remove-item", "Remove");
+    remove.type = "button";
+    remove.dataset.remove = product.id;
+    remove.setAttribute("aria-label", `Remove ${product.name}`);
+    info.append(element("h3", "", product.name), element("p", "", `${money.format(product.price)} × ${count}`), remove);
+    row.append(productImage(product, ""), info);
+    return row;
+  }));
+  if (!quantity) cartItems.append(element("p", "empty-cart", "Your bag is empty."));
+  onPage("#cart-count").textContent = quantity;
+  onPage("#bag-number").textContent = `(${quantity})`;
+  onPage("#cart-total").textContent = money.format(total);
+  checkout.disabled = quantity === 0;
+  checkoutStatus.textContent = "";
+}
+
+function setSearchOpen(open) {
+  onPage("#product-search").classList.toggle("open", open);
+  searchToggle.setAttribute("aria-expanded", String(open));
+  if (open) search.focus();
+  else searchToggle.focus();
+}
+
+grid.addEventListener("click", (event) => {
+  const add = event.target.closest("[data-add]");
+  if (!add) return;
+  const id = Number(add.dataset.add);
+  cart.set(id, (cart.get(id) ?? 0) + 1);
+  renderCart();
+  const toast = onPage("#toast");
+  toast.textContent = `Added to your bag. ${onPage("#cart-count").textContent} total.`;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove("show");
+    toast.textContent = "";
+  }, 2200);
+});
+
+onPage("#cart-items").addEventListener("click", (event) => {
+  const remove = event.target.closest("[data-remove]");
+  if (!remove) return;
+  const buttons = Array.from(drawer.querySelectorAll("[data-remove]"));
+  const index = buttons.indexOf(remove);
+  cart.delete(Number(remove.dataset.remove));
+  renderCart();
+  const remaining = drawer.querySelectorAll("[data-remove]");
+  (remaining[index] ?? remaining[index - 1] ?? onPage(".close-drawer")).focus();
+});
+
+onPage(".cart-toggle").addEventListener("click", () => drawer.showModal());
+onPage(".close-drawer").addEventListener("click", () => drawer.close());
+drawer.addEventListener("click", (event) => {
+  if (event.target !== drawer) return;
+  const bounds = drawer.getBoundingClientRect();
+  if (event.clientX < bounds.left || event.clientX > bounds.right) drawer.close();
+});
+checkout.addEventListener("click", () => {
+  checkoutStatus.textContent = "Checkout preview only. No order or payment was submitted.";
+});
+
+filters.forEach((button) => {
+  button.addEventListener("click", () => {
+    activeCategory = button.dataset.category;
+    filters.forEach((filter) => {
+      const selected = filter === button;
+      filter.classList.toggle("active", selected);
+      filter.setAttribute("aria-pressed", String(selected));
+    });
+    renderProducts();
+  });
+});
+searchToggle.addEventListener("click", () => setSearchOpen(searchToggle.getAttribute("aria-expanded") === "false"));
+onPage("#close-search").addEventListener("click", () => setSearchOpen(false));
+onPage("#product-search").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") setSearchOpen(false);
+});
+search.addEventListener("input", renderProducts);
+
+onPage("#newsletter-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  event.currentTarget.reset();
+  const status = onPage("#newsletter-status");
+  status.classList.remove("sr-only");
+  status.textContent = "Signup preview complete. Your email was cleared.";
+});
+
+renderProducts();
+renderCart();
